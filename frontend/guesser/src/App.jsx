@@ -10,6 +10,12 @@ function App() {
   const [sala, setSala] = useState(null)
   const [salaCodigo, setSalaCodigo] = useState('')
 
+  const characters = [
+    { name: 'Juan Carlos de la Llera' , image: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Juan_Carlos_de_la_Llera.jpg/1280px-Juan_Carlos_de_la_Llera.jpg?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail' },
+    { name: 'Donald Trump', image: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Donald_Trump_official_portrait.jpg/960px-Donald_Trump_official_portrait.jpg?utm_source=es.wikipedia.org&utm_campaign=index&utm_content=thumbnail' },
+    { name: 'Spiderman', image: 'https://upload.wikimedia.org/wikipedia/en/2/21/Web_of_Spider-Man_Vol_1_129-1.png?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail_unscaled' },
+  ];
+
     useEffect(() => {
     if (!sala) return; 
     const timer = setTimeout(async () => {
@@ -47,9 +53,13 @@ function App() {
     console.log(response)
   }
 
+  const randomCharacter = characters[Math.floor(Math.random() * characters.length)];
   if (sala) {
     return <div><p>Estás en la sala {sala.codigo}</p>
     <p>con los jugadores {sala.jugadores.map((x) => `${x}, `)}</p>
+
+    <p>Personaje: {randomCharacter.name}</p>
+    <img src={randomCharacter.image}/>
     </div>
   }
 
