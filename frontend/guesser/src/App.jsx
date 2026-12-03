@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
@@ -7,7 +7,18 @@ import './App.css'
 function App() {
   const [count, setCount] = useState(0)
   const [name, setName] = useState('')
-  const [sala, setSala] = useState('')
+  const [sala, setSala] = useState(null)
+  const [salaCodigo, setSalaCodigo] = useState('')
+
+    useEffect(() => {
+    if (!sala) return; 
+    const timer = setTimeout(async () => {
+      const response = await fetch('http://localhost:5000/api/salas/' + sala.codigo)
+      const responseBody = await response.json()
+      setSala(responseBody)
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [sala])
 
   async function createSala() {
     const response = await fetch('http://localhost:5000/api/salas', {
@@ -17,14 +28,29 @@ function App() {
       },
       body: JSON.stringify({ anfitrion: name })
     })
-    const responseBody = await response.text()
+    const responseBody = await response.json()
     console.log(responseBody)
     setSala(responseBody)
     return responseBody
   }
 
+  async function joinSala() {
+    const response = await fetch(`http://localhost:5000/api/salas/${salaCodigo}/jugadores`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ name })
+    })
+    const responseBody = await response.json()
+    setSala(responseBody)
+    console.log(response)
+  }
+
   if (sala) {
-    return <p>Estás en la sala {sala}</p>
+    return <div><p>Estás en la sala {sala.codigo}</p>
+    <p>con los jugadores {sala.jugadores.map((x) => `${x}, `)}</p>
+    </div>
   }
 
   return (
@@ -32,6 +58,12 @@ function App() {
 
     <input type="text" placeholder="Tu nombre" value={name} onChange={(e) => setName(e.target.value)}/>
     <button onClick={createSala}>Create Sala</button>
+
+
+
+    <input type="text" placeholder="Sala a la que quieres unirte" maxLength={4} value={salaCodigo} onChange={(e) => setSalaCodigo(e.target.value)}/>
+    <button onClick={joinSala}>Unirse a sala</button>
+  
       <section id="center">
         <div className="hero">
           <img src={heroImg} className="base" width="170" height="179" alt="" />
