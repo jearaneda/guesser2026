@@ -8,13 +8,8 @@ function App() {
   const [count, setCount] = useState(0)
   const [name, setName] = useState('')
   const [sala, setSala] = useState(null)
+  const [characters, setCharacters] = useState(null)
   const [salaCodigo, setSalaCodigo] = useState('')
-
-  const characters = [
-    { name: 'Juan Carlos de la Llera' , image: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/da/Juan_Carlos_de_la_Llera.jpg/1280px-Juan_Carlos_de_la_Llera.jpg?utm_source=es.wikipedia.org&utm_campaign=imageinfo&utm_content=thumbnail' },
-    { name: 'Donald Trump', image: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Donald_Trump_official_portrait.jpg/960px-Donald_Trump_official_portrait.jpg?utm_source=es.wikipedia.org&utm_campaign=index&utm_content=thumbnail' },
-    { name: 'Spiderman', image: 'https://upload.wikimedia.org/wikipedia/en/2/21/Web_of_Spider-Man_Vol_1_129-1.png?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail_unscaled' },
-  ];
 
     useEffect(() => {
     if (!sala) return; 
@@ -22,6 +17,7 @@ function App() {
       const response = await fetch('http://localhost:5000/api/salas/' + sala.codigo)
       const responseBody = await response.json()
       setSala(responseBody)
+      setCharacters(responseBody.jugadores)
     }, 5000);
     return () => clearTimeout(timer);
   }, [sala])
@@ -37,6 +33,8 @@ function App() {
     const responseBody = await response.json()
     console.log(responseBody)
     setSala(responseBody)
+    setCharacters(responseBody.jugadores)
+    console.log(responseBody.jugadores)
     return responseBody
   }
 
@@ -50,16 +48,38 @@ function App() {
     })
     const responseBody = await response.json()
     setSala(responseBody)
-    console.log(response)
+    setCharacters(responseBody.jugadores)
+    console.log(characters)
   }
 
-  const randomCharacter = characters[Math.floor(Math.random() * characters.length)];
-  if (sala) {
-    return <div><p>Estás en la sala {sala.codigo}</p>
-    <p>con los jugadores {sala.jugadores.map((x) => `${x}, `)}</p>
 
-    <p>Personaje: {randomCharacter.name}</p>
-    <img src={randomCharacter.image}/>
+    async function newRound() {
+    await fetch(`http://localhost:5000/api/next-round/${salaCodigo}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ name })
+    })
+  }
+
+
+  if (sala) {
+    return <div><p>Hola <b>{name}</b> Estás en la sala {sala.codigo}</p>
+    <p>con los jugadores {sala.jugadores.map((x) => `${x.name}, `)}</p>
+
+    {!!(sala.anfitrion == name) && <button onClick={newRound}>Nueva ronda</button>}
+
+
+    {/* <p>Personaje: {character.name}</p>
+    <img src={character.image}/> */}
+
+    {characters.filter(jugador => jugador.name != name).map(char => 
+    <div key={char.personaje.name}>
+      <p>El jugador {char.name} es {char.personaje.name}</p>
+      <img src={char.personaje.image}/>
+    </div>
+    )}
     </div>
   }
 
