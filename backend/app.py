@@ -3,12 +3,21 @@ from flask_cors import CORS
 import secrets
 import random
 import requests
+from datetime import datetime, timedelta, timezone
+
+from flask_socketio import ( SocketIO, join_room )
 
 app = Flask(__name__)
 CORS(app, resources={r"/api/*": {"origins": "*"}})
 
 salas = {}
 
+socketio = SocketIO(
+    app, cors_allowed_origins="*",
+    async_mode="threading"
+)
+
+conexiones = {}
 
 charactersRequest = requests.get("https://thesimpsonsapi.com/api/characters")
 charactersJson = charactersRequest.json()['results']
@@ -16,12 +25,19 @@ characters = list(map(lambda x: { "name": x["name"], "image": "https://cdn.thesi
 
 print("personajes son", characters)
 
+
+def avanzar_ronda(codigo):
+    salas[codigo]["ronda"] += 1
+    salas[codigo]["time_limit"] = datetime.now(timezone.utc) + timedelta(minutes=1)
+    salas[codigo]["jugadores"] = list(map(lambda x: { "name": x["name"], "personaje": random.choice(characters) }, salas[codigo]["jugadores"]))
+
 @app.route("/api/salas", methods=["POST"])
 def create_salas():
     data = request.get_json()
     anfitrion = data.get("anfitrion")
     codigo = secrets.token_hex(2) # 4DQ2
     salas[codigo] = {
+        "time_limit": datetime.now(timezone.utc) + timedelta(minutes=1),
         "codigo": codigo,
         "anfitrion": anfitrion,
         "ronda": 1,
@@ -44,6 +60,8 @@ def get_sala(codigo):
     sala = salas.get(codigo)
     if not sala:
         return {"message": "Sala no encontrada"}, 404
+    if datetime.now(timezone.utc) > sala["time_limit"]:
+        avanzar_ronda(codigo)
     return sala, 200
 
 @app.route("/api/next-round/<codigo>", methods=["POST"])
@@ -51,10 +69,30 @@ def next_round(codigo):
     sala = salas.get(codigo)
     if not sala:
         return {"message": "Sala no encontrada"}, 404
-    salas[codigo]["ronda"] += 1
-    print("salas codigo jugadores", salas[codigo]["jugadores"])
-    salas[codigo]["jugadores"] = list(map(lambda x: { "name": x["name"], "personaje": random.choice(characters) }, salas[codigo]["jugadores"]))
+    avanzar_ronda(codigo)
     return sala, 200
+
+@socketio.on("sala:entrar")
+def entrar_sala(data):
+    codigo, name = data.get("codigo"), data.get("name")
+    sala = salas.get(codigo)
+    conexiones[request.sid] = { "codigo": codigo, "name": name }
+    join_room(codigo)
+    return { "ok": True }
+
+def publicar_sala(codigo):
+    sala = salas.get(codigo)
+    estado = {
+        **sala,
+        "time_limit": sala["time_limit"].isoformat()
+    }
+    socketio.emit("sala:estado", estado, to=codigo)
+
+@socketio.on("sala:pressEmoji")
+def send_emoji(data):
+    emoji, name, codigo = data.get("emoji"), data.get("name"), data.get("codigo")
+    print("emitire", emoji, name, codigo)
+    socketio.emit("sala:emoji", {"emoji": emoji, "name": name}, to=codigo)
 
 if __name__ == "__main__":
     app.run(debug=True)
