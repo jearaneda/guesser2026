@@ -25,11 +25,10 @@ characters = list(map(lambda x: { "name": x["name"], "image": "https://cdn.thesi
 
 print("personajes son", characters)
 
-
 def avanzar_ronda(codigo):
     salas[codigo]["ronda"] += 1
     salas[codigo]["time_limit"] = datetime.now(timezone.utc) + timedelta(minutes=1)
-    salas[codigo]["jugadores"] = list(map(lambda x: { "name": x["name"], "personaje": random.choice(characters) }, salas[codigo]["jugadores"]))
+    salas[codigo]["jugadores"] = list(map(lambda x: { **x, "personaje": random.choice(characters), "ya_pidio": False }, salas[codigo]["jugadores"]))
 
 @app.route("/api/salas", methods=["POST"])
 def create_salas():
@@ -41,7 +40,7 @@ def create_salas():
         "codigo": codigo,
         "anfitrion": anfitrion,
         "ronda": 1,
-        "jugadores": [{"name": anfitrion, "personaje": random.choice(characters) }]
+        "jugadores": [{"name": anfitrion, "personaje": random.choice(characters), "puntaje": 0, "pidiendo": False, "ya_pidio": False, "votos": [] }]
     }
     return salas[codigo], 201
 
@@ -52,7 +51,7 @@ def join_sala(codigo):
     if not sala:
         return {"message": "Sala no encontrada"}, 404
     data = request.get_json()
-    salas[codigo]["jugadores"].append({"name":data.get("name"), "personaje": random.choice(characters)})
+    salas[codigo]["jugadores"].append({"name":data.get("name"), "personaje": random.choice(characters), "puntaje": 0, "pidiendo": False, "ya_pidio": False, "votos": [] })
     return salas[codigo], 200
 
 @app.route("/api/salas/<codigo>", methods=["GET"])
@@ -70,6 +69,7 @@ def next_round(codigo):
     if not sala:
         return {"message": "Sala no encontrada"}, 404
     avanzar_ronda(codigo)
+    publicar_sala(codigo)
     return sala, 200
 
 @socketio.on("sala:entrar")
@@ -78,6 +78,7 @@ def entrar_sala(data):
     sala = salas.get(codigo)
     conexiones[request.sid] = { "codigo": codigo, "name": name }
     join_room(codigo)
+    publicar_sala(codigo)
     return { "ok": True }
 
 def publicar_sala(codigo):
@@ -93,6 +94,34 @@ def send_emoji(data):
     emoji, name, codigo = data.get("emoji"), data.get("name"), data.get("codigo")
     print("emitire", emoji, name, codigo)
     socketio.emit("sala:emoji", {"emoji": emoji, "name": name}, to=codigo)
+
+
+@socketio.on("acierto:pedir")
+def pedir_acierto():
+    conexion = conexiones[request.sid]
+    sala = salas[conexion["codigo"]]
+    for jugador in sala["jugadores"]:
+        if jugador["name"] == conexion["name"]:
+            if jugador["ya_pidio"] == True:
+                return
+            jugador["pidiendo"] = True
+            jugador["ya_pidio"] = True
+            jugador["votos"] = []
+            publicar_sala(conexion["codigo"])
+
+@socketio.on("acierto:aprobar")
+def aprobar_acierto():
+    conexion = conexiones[request.sid]
+    sala = salas[conexion["codigo"]]
+    for jugador in sala["jugadores"]:
+        if jugador["pidiendo"] == True:
+            jugador["votos"].append(conexion["name"])
+            if len(jugador["votos"]) >= (len(sala["jugadores"]) // 2):
+                jugador["puntaje"] += 1
+                jugador["pidiendo"] = False
+            next_round(conexion["codigo"])
+            publicar_sala(conexion["codigo"])
+
 
 if __name__ == "__main__":
     app.run(debug=True)

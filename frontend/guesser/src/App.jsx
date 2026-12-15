@@ -54,23 +54,42 @@ function App() {
   const [currentEmojis, setCurrentEmojis] = useState([])
   const [characters, setCharacters] = useState(null)
   const [salaCodigo, setSalaCodigo] = useState('')
-  const [percent, setPercent] = useState(0)
+  const [percent, setPercent] = useState(100)
+
+  // useEffect(() => {
+  //   if (!sala) return;
+
+  //   const timer = setTimeout(async () => {
+  //     const response = await fetch('http://localhost:5000/api/salas/' + sala.codigo)
+  //     const responseBody = await response.json()
+  //     setSala(responseBody)
+  //     setCharacters(responseBody.jugadores)
+  //     console.log("el limite de tiempo es", new Date(responseBody.time_limit) - new Date());
+  //     setPercent(((new Date(responseBody.time_limit) - new Date())/1000 / 60) * 100)
+  //   }, 1000);
+
+  //   return () => clearTimeout(timer);
+  // }, [sala])
+
+  socket.on("sala:estado", (estado) => { 
+    setSala(estado)
+    setCharacters(estado.jugadores)
+  })
 
   useEffect(() => {
-    if (!sala) return;
+    const timer = setInterval(() => {
+    setPercent(_p => (Math.max(0, (_p - 100/60))))}, 1000)
+    return () => clearInterval(timer);
+  }, []);
 
-    const timer = setTimeout(async () => {
-      const response = await fetch('http://localhost:5000/api/salas/' + sala.codigo)
-      const responseBody = await response.json()
-      setSala(responseBody)
-      setCharacters(responseBody.jugadores)
-      console.log("el limite de tiempo es", new Date(responseBody.time_limit) - new Date());
-      setPercent(((new Date(responseBody.time_limit) - new Date())/1000 / 60) * 100)
-    }, 1000);
 
-    return () => clearTimeout(timer);
-  }, [sala])
+  async function askVote() {
+    socket.emit("acierto:pedir")
+  }
 
+  async function submitVote() {
+    socket.emit("acierto:aprobar")
+  }
 
   async function createSala() {
     const response = await fetch('http://localhost:5000/api/salas', {
@@ -103,7 +122,7 @@ function App() {
     setSala(responseBody)
     setCharacters(responseBody.jugadores)
     console.log(characters)
-    const a = socket.emit("sala:entrar", { codigo: salaCodigo, name })
+    socket.emit("sala:entrar", { codigo: salaCodigo, name })
     console.log("AAAAA",)
   }
 
@@ -113,7 +132,8 @@ function App() {
   }
 
   async function newRound() {
-    await fetch(`http://localhost:5000/api/next-round/${salaCodigo}`, {
+    console.log("salaCodigo es", sala.codigo);
+    await fetch(`http://localhost:5000/api/next-round/${sala.codigo}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -128,9 +148,12 @@ function App() {
   )
 
   if (sala) {
+    const jugadorEnVotacion = sala.jugadores.filter(x => x.pidiendo == true)[0];
     return (
       <div>
-        <p>Hola <b>{name}</b> Estás en la sala {sala.codigo}</p>
+        <p>Hola <b>{name}</b>  Estás en la sala {sala.codigo}</p>
+        <p>RONDA {sala.ronda}</p>
+        <p>PUNTAJES: {sala.jugadores.map(j => <p>{j.name} - {j.puntaje}</p>)}</p>
 
       <button onClick={sendPavo}>🦃</button>
         <ProgressBar value={percent} />
@@ -142,6 +165,17 @@ function App() {
         {!!(sala.anfitrion == name) && (
           <Button onClick={newRound}>Nueva ronda</Button>
         )}
+
+{!(sala.jugadores.filter(x => x.name == name)[0].ya_pidio) && <div style={{ margin: 32 }}>
+        <Button onClick={askVote}>Creo que le achunté</Button>
+</div>}
+
+{!!(sala.jugadores.filter(x => x.pidiendo == true).length) && <div>
+  <p>Votación de {jugadorEnVotacion.name}</p>
+   {!!(jugadorEnVotacion.name != name) && <Button onClick={submitVote}>Sí, le achuntó</Button> }
+</div>
+
+}
 
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', justifyContent: 'center' }}>
           {characters.filter(jugador => jugador.name != name).map(char =>
