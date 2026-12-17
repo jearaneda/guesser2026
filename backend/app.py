@@ -19,28 +19,45 @@ socketio = SocketIO(
 
 conexiones = {}
 
-charactersRequest = requests.get("https://thesimpsonsapi.com/api/characters")
-charactersJson = charactersRequest.json()['results']
-characters = list(map(lambda x: { "name": x["name"], "image": "https://cdn.thesimpsonsapi.com/500"+x["portrait_path"] }, charactersJson))
+simpsonsCharactersRequest = requests.get("https://thesimpsonsapi.com/api/characters")
+charactersJson = simpsonsCharactersRequest.json()['results']
+simpsonsCharacters = list(map(lambda x: { "name": x["name"], "image": "https://cdn.thesimpsonsapi.com/500"+x["portrait_path"] }, charactersJson))
 
-print("personajes son", characters)
+rickCharactersRequest = requests.get("https://rickandmortyapi.com/api/character")
+rickCharactersJson = rickCharactersRequest.json()['results']
+rickCharacters = list(map(lambda x: { "name": x["name"], "image": x["image"] }, rickCharactersJson))
+
+
+personajes = [simpsonsCharacters, rickCharacters]
+
+print(rickCharacters)
+print(simpsonsCharacters)
 
 def avanzar_ronda(codigo):
     salas[codigo]["ronda"] += 1
     salas[codigo]["time_limit"] = datetime.now(timezone.utc) + timedelta(minutes=1)
-    salas[codigo]["jugadores"] = list(map(lambda x: { **x, "personaje": random.choice(characters), "ya_pidio": False }, salas[codigo]["jugadores"]))
+    salas[codigo]["jugadores"] = list(map(lambda x: { **x, "personaje": random.choice(salas[codigo]["personajes"]), "ya_pidio": False }, salas[codigo]["jugadores"]))
 
 @app.route("/api/salas", methods=["POST"])
 def create_salas():
     data = request.get_json()
     anfitrion = data.get("anfitrion")
     codigo = secrets.token_hex(2) # 4DQ2
+    elegibles = []
+    if data.get("characters")["simpsons"] == True:
+        elegibles.extend(simpsonsCharacters)
+    
+    if data.get("characters")["rick"] == True:
+        elegibles.extend(rickCharacters)
+    
+    print("personaje al crear sala es", random.choice(elegibles))
     salas[codigo] = {
         "time_limit": datetime.now(timezone.utc) + timedelta(minutes=1),
         "codigo": codigo,
         "anfitrion": anfitrion,
         "ronda": 1,
-        "jugadores": [{"name": anfitrion, "personaje": random.choice(characters), "puntaje": 0, "pidiendo": False, "ya_pidio": False, "votos": [] }]
+        "personajes": elegibles,
+        "jugadores": [{"name": anfitrion, "personaje": random.choice(elegibles), "puntaje": 0, "pidiendo": False, "ya_pidio": False, "votos": [] }]
     }
     return salas[codigo], 201
 
@@ -51,7 +68,10 @@ def join_sala(codigo):
     if not sala:
         return {"message": "Sala no encontrada"}, 404
     data = request.get_json()
-    salas[codigo]["jugadores"].append({"name":data.get("name"), "personaje": random.choice(characters), "puntaje": 0, "pidiendo": False, "ya_pidio": False, "votos": [] })
+    for jugador in salas[codigo]["jugadores"]:
+        if jugador["name"] == data.get("name"):
+            return salas[codigo], 200
+    salas[codigo]["jugadores"].append({"name":data.get("name"), "personaje": random.choice(sala["personajes"]), "puntaje": 0, "pidiendo": False, "ya_pidio": False, "votos": [] })
     return salas[codigo], 200
 
 @app.route("/api/salas/<codigo>", methods=["GET"])

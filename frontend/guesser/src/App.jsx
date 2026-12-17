@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createGlobalStyle, ThemeProvider } from 'styled-components';
-import { Button, TextInput, Window, WindowContent, WindowHeader, styleReset } from 'react95';
+import { Button, Checkbox, TextInput, Window, WindowContent, WindowHeader, styleReset } from 'react95';
 import { ProgressBar } from 'react95';
 import { io } from 'socket.io-client';
 
@@ -33,7 +33,7 @@ const GlobalStyles = createGlobalStyle`
 
   body {
     font-family: 'ms_sans_serif';
-    background: #008080;
+    background: rgb(198, 198, 198);
     margin: 0;
   }
 
@@ -49,12 +49,18 @@ const GlobalStyles = createGlobalStyle`
 `;
 
 function App() {
-  const [name, setName] = useState('')
+
+  const sesionStorage = localStorage.getItem("sesion");
+  const sesion = sesionStorage ? JSON.parse(sesionStorage) : null;
+
+  const [name, setName] = useState(sesion?.name ?? null);
   const [sala, setSala] = useState(null)
   const [currentEmojis, setCurrentEmojis] = useState([])
   const [characters, setCharacters] = useState(null)
-  const [salaCodigo, setSalaCodigo] = useState('')
+  const [salaCodigo, setSalaCodigo] = useState(sesion?.sala ?? window.location.href.split("/")[window.location.href.split("/").length - 1] ?? '')
   const [percent, setPercent] = useState(100)
+  const [useSimpsons, setUseSimpsons] = useState(false)
+  const [useRick, setUseRick] = useState(false)
 
   // useEffect(() => {
   //   if (!sala) return;
@@ -82,6 +88,19 @@ function App() {
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    const sesion = JSON.parse(localStorage.getItem("sesion"));
+    if (sesion) {
+      joinSala();
+    } 
+  }, []);
+
+  useEffect(() => {
+    if (sala) { 
+      localStorage.setItem("sesion", JSON.stringify({ name, sala: sala.codigo }))
+    }
+  }, [sala, name]);
+
 
   async function askVote() {
     socket.emit("acierto:pedir")
@@ -97,7 +116,7 @@ function App() {
       headers: {
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ anfitrion: name })
+      body: JSON.stringify({ anfitrion: name, characters: { simpsons: useSimpsons, rick: useRick } })
     })
 
     const responseBody = await response.json()
@@ -153,6 +172,7 @@ function App() {
       <div>
         <p>Hola <b>{name}</b>  Estás en la sala {sala.codigo}</p>
         <p>RONDA {sala.ronda}</p>
+        <Button onClick={() => navigator.clipboard.writeText("http://localhost:5173/"+sala.codigo)}>Copiar enlace</Button>
         <p>PUNTAJES: {sala.jugadores.map(j => <p>{j.name} - {j.puntaje}</p>)}</p>
 
       <button onClick={sendPavo}>🦃</button>
@@ -202,6 +222,22 @@ function App() {
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
+
+          <Checkbox
+            checked={!!useSimpsons}
+            onChange={() => setUseSimpsons(!useSimpsons)}
+            value='simpsons'
+            label='Simpsons'
+            name='simpsons'
+          />
+
+          <Checkbox
+            checked={!!useRick}
+            onChange={() => setUseRick(!useRick)}
+            value='rick'
+            label='Rick and Morty'
+            name='rick'
+          />
 
       <Button onClick={createSala}>Create Sala</Button>
 
