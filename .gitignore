@@ -7,7 +7,6 @@ __pycache__/
 
 # Frontend
 node_modules/
-dist/
 dist-ssr/
 coverage/
 *.log
