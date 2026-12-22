@@ -8,7 +8,7 @@ import original from 'react95/dist/themes/original';
 import ms_sans_serif from 'react95/dist/fonts/ms_sans_serif.woff2';
 import ms_sans_serif_bold from 'react95/dist/fonts/ms_sans_serif_bold.woff2';
 
-const socket = io('http://localhost:5000', {
+const socket = io('', {
   autoConnect: true,
   transports: ['websocket']
 })
@@ -66,7 +66,7 @@ function App() {
   //   if (!sala) return;
 
   //   const timer = setTimeout(async () => {
-  //     const response = await fetch('http://localhost:5000/api/salas/' + sala.codigo)
+  //     const response = await fetch('/api/salas/' + sala.codigo)
   //     const responseBody = await response.json()
   //     setSala(responseBody)
   //     setCharacters(responseBody.jugadores)
@@ -115,7 +115,7 @@ function App() {
   }
 
   async function createSala() {
-    const response = await fetch('http://localhost:5000/api/salas', {
+    const response = await fetch('/api/salas', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -134,7 +134,7 @@ function App() {
   }
 
   async function joinSala() {
-    const response = await fetch(`http://localhost:5000/api/salas/${salaCodigo}/jugadores`, {
+    const response = await fetch(`/api/salas/${salaCodigo}/jugadores`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -156,7 +156,7 @@ function App() {
 
   async function newRound() {
     console.log("salaCodigo es", sala.codigo);
-    await fetch(`http://localhost:5000/api/next-round/${sala.codigo}`, {
+    await fetch(`/api/next-round/${sala.codigo}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
