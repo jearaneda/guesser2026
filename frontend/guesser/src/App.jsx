@@ -110,6 +110,10 @@ function App() {
     socket.emit("acierto:aprobar")
   }
 
+  async function cederAnfitrion() {
+    socket.emit("sala:cederAnfitrion")
+  }
+
   async function createSala() {
     const response = await fetch('http://localhost:5000/api/salas', {
       method: 'POST',
@@ -183,7 +187,10 @@ function App() {
         <p>con los jugadores {sala.jugadores.map((x) => `${x.name}, `)}</p>
 
         {!!(sala.anfitrion == name) && (
-          <Button onClick={newRound}>Nueva ronda</Button>
+          <>
+            <Button onClick={newRound}>Nueva ronda</Button>
+            <Button onClick={cederAnfitrion}>Ceder anfitrión</Button>
+          </>
         )}
 
 {!(sala.jugadores.filter(x => x.name == name)[0].ya_pidio) && <div style={{ margin: 32 }}>

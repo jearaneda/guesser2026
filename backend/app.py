@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask_socketio import ( SocketIO, join_room )
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder="dist", static_url_path="/")
 CORS(app, resources={r"/api/*": {"origins": "*"}})
 
 salas = {}
@@ -16,6 +16,7 @@ socketio = SocketIO(
     app, cors_allowed_origins="*",
     async_mode="threading"
 )
+
 
 conexiones = {}
 
@@ -37,6 +38,13 @@ def avanzar_ronda(codigo):
     salas[codigo]["ronda"] += 1
     salas[codigo]["time_limit"] = datetime.now(timezone.utc) + timedelta(minutes=1)
     salas[codigo]["jugadores"] = list(map(lambda x: { **x, "personaje": random.choice(salas[codigo]["personajes"]), "ya_pidio": False }, salas[codigo]["jugadores"]))
+
+
+
+@app.get("/")
+@app.get("/<codigo>")
+def inicio(codigo=None):
+    return app.send_static_file("index.html")
 
 @app.route("/api/salas", methods=["POST"])
 def create_salas():
@@ -115,6 +123,15 @@ def send_emoji(data):
     print("emitire", emoji, name, codigo)
     socketio.emit("sala:emoji", {"emoji": emoji, "name": name}, to=codigo)
 
+@socketio.on("sala:cederAnfitrion")
+def ceder_anfitrion():
+    conexion = conexiones[request.sid]
+    sala = salas[conexion["codigo"]]
+    for jugador in sala["jugadores"]:
+        if jugador["name"] != conexion["name"]:
+            sala["anfitrion"] = jugador["name"]
+            publicar_sala(conexion["codigo"])
+            return 
 
 @socketio.on("acierto:pedir")
 def pedir_acierto():
